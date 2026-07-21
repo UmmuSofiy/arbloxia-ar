@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07152f" />
+  <title>ARBLOXIA AR | رِحْلَةٌ سَعِيدَةٌ</title>
+
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    :root {
+      --navy: #07152f;
+      --blue: #0c66ff;
+      --cyan: #00d9ff;
+      --gold: #ffd54a;
+      --white: #ffffff;
+      --glass: rgba(5, 18, 48, .82);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; font-family: Arial, "Noto Sans Arabic", sans-serif; background: #000; }
+
+    .topbar {
+      position: fixed; z-index: 20; top: 0; left: 0; right: 0;
+      padding: 12px 14px;
+      background: linear-gradient(180deg, rgba(3,12,34,.96), rgba(3,12,34,.55), transparent);
+      color: var(--white);
+      pointer-events: none;
+    }
+    .brand { font-weight: 900; letter-spacing: .8px; font-size: 18px; }
+    .title-ar { color: var(--gold); font-size: 23px; font-weight: 800; direction: rtl; }
+    .subtitle { font-size: 12px; opacity: .85; margin-top: 2px; }
+
+    .status {
+      position: fixed; z-index: 25; top: 92px; left: 50%; transform: translateX(-50%);
+      width: min(92%, 520px); padding: 10px 14px; border: 1px solid rgba(255,255,255,.22);
+      border-radius: 16px; background: var(--glass); color: white; text-align: center;
+      backdrop-filter: blur(10px); font-size: 14px;
+    }
+
+    .controls {
+      position: fixed; z-index: 30; left: 12px; right: 12px; bottom: 14px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    button {
+      border: 0; border-radius: 16px; padding: 12px 8px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 7px 20px rgba(0,0,0,.26);
+    }
+    .primary { background: linear-gradient(135deg, var(--gold), #ff9f1a); color: #17213a; }
+    .secondary { background: rgba(255,255,255,.92); color: var(--navy); }
+    .accent { background: linear-gradient(135deg, var(--cyan), var(--blue)); color: white; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .panel {
+      position: fixed; z-index: 40; inset: 0; display: none; align-items: center; justify-content: center;
+      padding: 18px; background: rgba(0, 5, 20, .70); backdrop-filter: blur(7px);
+    }
+    .panel.show { display: flex; }
+    .card {
+      width: min(94vw, 540px); max-height: 88vh; overflow-y: auto;
+      border-radius: 24px; padding: 20px; color: white;
+      background: linear-gradient(150deg, #081a42, #102d65);
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 22px 70px rgba(0,0,0,.45);
+    }
+    .card h2 { margin: 0 0 8px; }
+    .arabic { direction: rtl; font-size: 34px; font-weight: 900; color: var(--gold); text-align: center; margin: 10px 0; }
+    .meaning { text-align: center; font-size: 18px; margin-bottom: 14px; }
+    .question { font-weight: 800; margin: 14px 0 10px; }
+    .answers { display: grid; gap: 9px; }
+    .answer { width: 100%; background: rgba(255,255,255,.1); color: white; border: 1px solid rgba(255,255,255,.2); }
+    .answer.correct { background: #179b57; }
+    .answer.wrong { background: #b43646; }
+    .feedback { min-height: 28px; text-align: center; font-weight: 800; margin-top: 12px; }
+    .score { text-align: center; font-size: 14px; opacity: .9; margin-top: 8px; }
+    .close { margin-top: 14px; width: 100%; background: white; color: var(--navy); }
+
+    .help-list { line-height: 1.7; padding-left: 20px; }
+    .badge { display:inline-block; padding:5px 9px; border-radius:99px; background:rgba(0,217,255,.16); color:#9cf3ff; font-size:12px; margin-bottom:8px; }
+
+    a-scene { width: 100vw; height: 100vh; }
+  </style>
+
+  <script>
+    AFRAME.registerComponent('target-events', {
+      init: function () {
+        this.el.addEventListener('targetFound', () => {
+          window.ARBLOXIA.targetVisible = true;
+          document.getElementById('status').textContent =
+            '✅ Sasaran dikesan! Teroka objek dan tekan “Dengar”.';
+          document.getElementById('btnSpeak').disabled = false;
+          document.getElementById('btnQuiz').disabled = false;
+        });
+
+        this.el.addEventListener('targetLost', () => {
+          window.ARBLOXIA.targetVisible = false;
+          document.getElementById('status').textContent =
+            '🔍 Halakan kamera pada gambar sasaran ARBLOXIA.';
+        });
+      }
+    });
+  </script>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">ARBLOXIA AR</div>
+    <div class="title-ar">رِحْلَةٌ سَعِيدَةٌ</div>
+    <div class="subtitle">Bahasa Arab Tahun 6 • Misi Pengangkutan 3D</div>
+  </header>
+
+  <div id="status" class="status">Benarkan kamera, kemudian imbas gambar sasaran.</div>
+
+  <div class="controls">
+    <button id="btnSpeak" class="primary" disabled>🔊 Dengar</button>
+    <button id="btnQuiz" class="accent" disabled>🎯 Kuiz</button>
+    <button id="btnHelp" class="secondary">❔ Panduan</button>
+  </div>
+
+  <section id="quizPanel" class="panel" aria-hidden="true">
+    <div class="card">
+      <span class="badge">MISI 01 • KENDERAAN UDARA</span>
+      <h2 style="text-align:center">Kenali Kosa Kata</h2>
+      <div class="arabic">طَائِرَةٌ</div>
+      <div class="meaning">Kapal terbang</div>
+      <div class="question">Apakah maksud perkataan طَائِرَةٌ?</div>
+      <div class="answers">
+        <button class="answer" data-correct="false">Bas</button>
+        <button class="answer" data-correct="true">Kapal terbang</button>
+        <button class="answer" data-correct="false">Kapal</button>
+      </div>
+      <div id="feedback" class="feedback"></div>
+      <div id="score" class="score">Skor: 0 / 1</div>
+      <button id="closeQuiz" class="close">Kembali ke AR</button>
+    </div>
+  </section>
+
+  <section id="helpPanel" class="panel" aria-hidden="true">
+    <div class="card">
+      <h2>Cara Menggunakan</h2>
+      <ol class="help-list">
+        <li>Benarkan akses kamera pada telefon.</li>
+        <li>Halakan kamera pada gambar sasaran yang telah dikompilasi.</li>
+        <li>Pastikan gambar terang, rata dan tidak terlindung.</li>
+        <li>Apabila objek muncul, tekan <b>Dengar</b> untuk sebutan Arab.</li>
+        <li>Tekan <b>Kuiz</b> untuk menjawab misi kosa kata.</li>
+      </ol>
+      <p><b>Nota guru:</b> prototaip ini menggunakan sasaran pertama dalam fail <code>targets.mind</code>, iaitu <code>targetIndex: 0</code>.</p>
+      <button id="closeHelp" class="close">Tutup</button>
+    </div>
+  </section>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; filterMinCF: 0.001; filterBeta: 0.01;"
+    color-space="sRGB"
+    renderer="colorManagement: true; physicallyCorrectLights: true; antialias: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+    embedded>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity mindar-image-target="targetIndex: 0" target-events>
+
+      <!-- Tapak hologram -->
+      <a-cylinder position="0 0.02 0" radius="0.62" height="0.035"
+        color="#0b2d63" opacity="0.86"
+        animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear">
+      </a-cylinder>
+
+      <a-ring position="0 0.045 0" rotation="-90 0 0"
+        radius-inner="0.43" radius-outer="0.48"
+        color="#00d9ff" opacity="0.92"
+        animation="property: scale; from: 0.92 0.92 0.92; to: 1.08 1.08 1.08; dir: alternate; loop: true; dur: 900">
+      </a-ring>
+
+      <!-- Model kapal terbang ringkas menggunakan bentuk asas -->
+      <a-entity id="plane" position="0 0.35 0" rotation="0 25 0"
+        animation="property: rotation; to: 0 385 0; loop: true; dur: 8000; easing: linear">
+
+        <a-box position="0 0 0" width="0.16" height="0.14" depth="0.72"
+          color="#e8f2ff" metalness="0.35" roughness="0.28"></a-box>
+
+        <a-cone position="0 0 0.43" rotation="90 0 0"
+          radius-bottom="0.11" radius-top="0" height="0.20"
+          color="#ffd54a"></a-cone>
+
+        <a-box position="0 -0.01 -0.02" width="0.88" height="0.045" depth="0.18"
+          color="#0c66ff" metalness="0.25"></a-box>
+
+        <a-box position="0 0.07 -0.30" width="0.36" height="0.04" depth="0.13"
+          color="#00d9ff"></a-box>
+
+        <a-box position="0 0.13 -0.35" width="0.035" height="0.24" depth="0.13"
+          color="#0c66ff"></a-box>
+
+        <a-sphere position="0 0.025 0.12" radius="0.07" scale="1 0.65 1.35"
+          color="#52d9ff" opacity="0.82"></a-sphere>
+      </a-entity>
+
+      <!-- Label 3D -->
+      <a-plane position="0 0.79 0" width="1.25" height="0.34"
+        color="#07152f" opacity="0.90"></a-plane>
+
+      <a-text value="طَائِرَةٌ" align="center" color="#FFD54A"
+        position="0 0.84 0.012" width="2.3"></a-text>
+
+      <a-text value="KAPAL TERBANG" align="center" color="#FFFFFF"
+        position="0 0.73 0.012" width="1.35"></a-text>
+
+      <!-- Partikel cahaya -->
+      <a-sphere position="-0.48 0.28 0.25" radius="0.025" color="#00d9ff"
+        animation="property: position; to: -0.48 0.60 0.25; dir: alternate; loop: true; dur: 1200"></a-sphere>
+      <a-sphere position="0.48 0.24 -0.18" radius="0.022" color="#ffd54a"
+        animation="property: position; to: 0.48 0.55 -0.18; dir: alternate; loop: true; dur: 1450"></a-sphere>
+
+    </a-entity>
+  </a-scene>
+
+  <script>
+    window.ARBLOXIA = { targetVisible: false, score: 0, answered: false };
+
+    const btnSpeak = document.getElementById('btnSpeak');
+    const btnQuiz = document.getElementById('btnQuiz');
+    const btnHelp = document.getElementById('btnHelp');
+    const quizPanel = document.getElementById('quizPanel');
+    const helpPanel = document.getElementById('helpPanel');
+    const feedback = document.getElementById('feedback');
+    const score = document.getElementById('score');
+
+    function speakArabic() {
+      if (!('speechSynthesis' in window)) {
+        alert('Pelayar ini tidak menyokong bacaan suara. Cuba Chrome atau Safari terkini.');
+        return;
+      }
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance('طَائِرَةٌ. هَذِهِ طَائِرَةٌ.');
+      utter.lang = 'ar-SA';
+      utter.rate = 0.72;
+      utter.pitch = 1.0;
+      speechSynthesis.speak(utter);
+    }
+
+    btnSpeak.addEventListener('click', speakArabic);
+
+    btnQuiz.addEventListener('click', () => {
+      quizPanel.classList.add('show');
+      quizPanel.setAttribute('aria-hidden', 'false');
+    });
+
+    btnHelp.addEventListener('click', () => {
+      helpPanel.classList.add('show');
+      helpPanel.setAttribute('aria-hidden', 'false');
+    });
+
+    document.getElementById('closeQuiz').addEventListener('click', () => {
+      quizPanel.classList.remove('show');
+      quizPanel.setAttribute('aria-hidden', 'true');
+    });
+
+    document.getElementById('closeHelp').addEventListener('click', () => {
+      helpPanel.classList.remove('show');
+      helpPanel.setAttribute('aria-hidden', 'true');
+    });
+
+    document.querySelectorAll('.answer').forEach(button => {
+      button.addEventListener('click', () => {
+        if (window.ARBLOXIA.answered) return;
+        window.ARBLOXIA.answered = true;
+
+        const correct = button.dataset.correct === 'true';
+        button.classList.add(correct ? 'correct' : 'wrong');
+
+        if (correct) {
+          window.ARBLOXIA.score = 1;
+          feedback.textContent = 'أَحْسَنْتِ! Jawapan betul.';
+          speakArabic();
+        } else {
+          feedback.textContent = 'Cuba lagi pada misi seterusnya. Jawapan: Kapal terbang.';
+          document.querySelector('[data-correct="true"]').classList.add('correct');
+        }
+        score.textContent = `Skor: ${window.ARBLOXIA.score} / 1`;
+      });
+    });
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('status').textContent =
+          '🔍 Halakan kamera pada gambar sasaran ARBLOXIA.';
+      }, 2500);
+    });
+  </script>
+</body>
+</html>
